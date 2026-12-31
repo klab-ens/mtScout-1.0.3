@@ -1,0 +1,3 @@
+name: mtscout
+channels: [conda-forge, bioconda]
+dependencies: [python=3.12, numpy, scipy, mappy, pysam, biopython, pip]

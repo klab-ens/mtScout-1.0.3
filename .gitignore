@@ -1,0 +1,9 @@
+mtscout/data/
+*.fastq*
+*.fq*
+*.bam*
+*.vcf*
+results/
+__pycache__/
+.pytest_cache/
+.venv/

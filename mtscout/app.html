@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mtScout</title><style>
+:root{color-scheme:light dark;--bg:#fff;--soft:#f5f5f3;--ink:#191919;--ink2:#5f5f5f;--line:#d8d8d3;--c:#1f6cc4;--bad:#c22f30}@media(prefers-color-scheme:dark){:root{--bg:#191919;--soft:#232322;--ink:#efefef;--ink2:#a6a6a6;--line:#444;--c:#4a9cf2;--bad:#f08081}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:900px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:26px;margin:0}h2{font-size:17px;margin:32px 0 8px}p{margin:4px 0 10px;color:var(--ink2);max-width:70ch}.row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1 1 280px}
+input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0}button{cursor:pointer;background:var(--soft)}button.go{background:var(--c);border-color:var(--c);color:var(--bg);font-weight:600;padding:10px 22px}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--c);outline-offset:1px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}td input{width:100%;padding:4px 7px}.scroll{max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.f label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--ink2)}.f input,.f select{color:var(--ink)}pre{background:var(--soft);padding:12px;border-radius:6px;white-space:pre-wrap;font-size:13px;margin:12px 0}.err{color:var(--bad)}a.open{display:inline-block;margin-top:6px;font-weight:600;color:var(--c)}[hidden]{display:none!important}
+</style></head><body><main><h1>mtScout</h1><p>Find mutations in mitochondrial DNA. Files stay on this computer.</p>
+<h2>Sequence files</h2><p>A folder of FASTQ, BAM, CRAM or FASTA files, a single file, or a sample sheet.</p>
+<div class="row"><input id="path" aria-label="Path" placeholder="/Users/you/sequencing/run1"><button id="cf">Choose folder</button><button id="ci">Choose file</button><button id="scan">Load</button></div><div id="e1" class="err" role="alert"></div>
+<div id="rest" hidden><h2 id="nh"></h2><p>Give each sample a group, such as wild-type, mutant or a population name, to compare groups. Clear a box to skip a sample.</p>
+<div class="scroll"><table><thead><tr><th></th><th>Sample</th><th>Group</th><th>File</th></tr></thead><tbody id="tb"></tbody></table></div>
+<h2>Settings</h2><div class="f"><label>Species<select id="species"><option value="mouse">Mouse</option><option value="human">Human</option></select></label>
+<label>Control group<select id="control"><option value="">None</option></select></label>
+<label>How the DNA was prepared<select id="assay"><option value="wgs">Whole genome or total DNA</option><option value="enriched">Purified mtDNA or long-range PCR</option></select></label>
+<label>Sequencing type<select id="platform"><option value="auto">Detect automatically</option><option value="short">Short reads (Illumina, Ion Torrent)</option><option value="ont">Nanopore</option><option value="hifi">PacBio HiFi</option></select></label>
+<label>Lowest level to report (%)<input id="min_het" type="number" min="0.1" max="50" step="0.1" value="2"></label>
+<label>Transgene sequence, FASTA (optional)<input id="extra" placeholder="path to a .fa file"></label>
+<label>Own reference, GenBank or FASTA (optional)<input id="reference" placeholder="path to a .gb or .fa file"></label>
+<label>Save results in<input id="out"></label></div><p style="margin-top:18px"><button class="go" id="go">Analyse</button></p></div>
+<pre id="log" hidden></pre><div id="e2" class="err" role="alert"></div><div id="done"></div></main><script>
+const $=i=>document.getElementById(i),T="__TOKEN__";let S=[];const esc=x=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function api(p,b={}){const r=await fetch(p,{method:"POST",headers:{"X-Token":T},body:JSON.stringify(b)}),j=await r.json();if(j.error&&!r.ok)throw Error(j.error);return j}
+async function load(){$("e1").textContent="";try{const r=await api("/scan",{path:$("path").value});S=r.samples;$("out").value=r.out;$("nh").textContent=S.length+(S.length==1?" sample":" samples");
+$("tb").innerHTML=S.map((s,i)=>`<tr><td><input type="checkbox" checked data-i="${i}" data-k="on" aria-label="Include"></td><td><input value="${esc(s.id)}" data-i="${i}" data-k="id" aria-label="Sample name"></td><td><input value="${esc(s.group)}" data-i="${i}" data-k="group" aria-label="Group"></td><td>${esc(s.r1.split("/").pop())}${s.r2?" + "+esc(s.r2.split("/").pop()):""}</td></tr>`).join("");S.forEach(s=>s.on=true);groups();$("rest").hidden=false}catch(e){$("e1").textContent=e.message}}
+function groups(){const v=$("control").value,g=[...new Set(S.filter(s=>s.on).map(s=>s.group.trim()).filter(Boolean))];$("control").innerHTML='<option value="">None</option>'+g.map(x=>`<option>${esc(x)}</option>`).join("");if(g.includes(v))$("control").value=v}
+$("tb").addEventListener("input",e=>{const t=e.target;S[t.dataset.i][t.dataset.k]=t.type=="checkbox"?t.checked:t.value;groups()});
+$("scan").onclick=load;$("path").onkeydown=e=>{if(e.key=="Enter")load()};for(const[b,k]of[["cf","folder"],["ci","file"]])$(b).onclick=async()=>{const r=await api("/choose",{kind:k});if(r.path){$("path").value=r.path;load()}};
+$("go").onclick=async()=>{$("e2").textContent="";$("done").innerHTML="";const q={samples:S.filter(s=>s.on)};for(const k of["species","control","assay","platform","min_het","extra","reference","out"])q[k]=$(k).value.trim();if(!q.samples.length){$("e2").textContent="Choose at least one sample.";return}
+try{await api("/run",q);$("go").disabled=true;$("log").hidden=false;poll()}catch(e){$("e2").textContent=e.message}};
+async function poll(){let r;try{r=await api("/status")}catch(e){$("e2").textContent="Lost contact with mtScout. Is its window still open?";return}$("log").textContent=r.log.join("\n")||"Starting…";if(r.running)return setTimeout(poll,800);$("go").disabled=false;if(r.error)$("e2").textContent=r.error;if(r.report)$("done").innerHTML=`<a class="open" href="${r.report}" target="_blank">Open the report</a><p>Tables, VCF files and consensus sequences are in ${esc(r.folder)}</p>`}
+</script></body></html>
